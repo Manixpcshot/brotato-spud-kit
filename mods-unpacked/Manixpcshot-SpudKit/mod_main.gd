@@ -2,14 +2,23 @@ extends Node
 
 const ROOT = "res://mods-unpacked/Manixpcshot-SpudKit/"
 const SETTINGS = "user://spud_kit.cfg"
-const INK = Color("#171323")
-const CARD = Color("#252032")
+const INK = Color("#130f1d")
+const CARD = Color("#221a31")
 const PAPER = Color("#f9f2eb")
 const MUTED = Color("#c2b5cf")
 const ACCENT = Color("#e6f577")
 const GOLD = Color("#ffb76b")
 const FONT = preload("res://resources/fonts/raw/Anybody-Medium.ttf")
 const MULTIPLIERS = [1, 2, 3, 5, 10, 25, 50, 100]
+const SECTION_ART = ["materials", "gear", "achievements", "display"]
+const SECTION_TITLES = ["Materials vault", "Gear catalog", "Steam achievements", "Display & HUD"]
+const SECTION_DETAILS = [
+	"Set your Materials balance and multiply gains.",
+	"Add items and weapons from the solo shop.",
+	"Browse locked achievements and review their requirements.",
+	"Choose what the performance HUD displays."
+]
+const SECTION_COLORS = [GOLD, Color("#6de9e5"), Color("#d3aeff"), Color("#a5f3b1")]
 
 var layer: CanvasLayer
 var overlay: Control
@@ -36,6 +45,12 @@ var achievement_count: Label
 var unlock_one: Button
 var unlock_all: Button
 var tween: Tween
+var art_tween: Tween
+var hero: Panel
+var hero_image: TextureRect
+var hero_title: Label
+var hero_detail: Label
+var hero_textures = []
 var run: Node
 var steam: Object
 var active_scene: Node
@@ -46,6 +61,7 @@ var paused_by_menu = false
 var hud_visible = true
 var hud_right = false
 var motion = true
+var artwork = true
 var sample = 0.0
 var confirmed_action = ""
 var confirmation_until = 0
@@ -70,6 +86,7 @@ func _start() -> void:
 		hud_visible = config.get_value("display", "hud", true) == true
 		hud_right = config.get_value("display", "right", false) == true
 		motion = config.get_value("display", "motion", true) == true
+		artwork = config.get_value("display", "artwork", true) == true
 	_build()
 	print("[Spud Kit] Ready. Press F5 or F8.")
 
@@ -144,6 +161,7 @@ func _close() -> void:
 		focus.release_focus()
 	menu_open = false
 	tween.stop_all()
+	art_tween.stop_all()
 	overlay.hide()
 	_cancel_confirmation()
 	if paused_by_menu:
@@ -224,6 +242,80 @@ func _button(parent: Control, title: String, method: String, args: Array = []) -
 	return button
 
 
+func _primary(button: Button, color: Color) -> void:
+	button.add_stylebox_override("normal", _style(color, color, 12, 15))
+	button.add_stylebox_override("hover", _style(color.lightened(0.13), PAPER, 12, 15))
+	button.add_stylebox_override("pressed", _style(color.darkened(0.18), PAPER, 12, 15))
+	for state in ["font_color", "font_color_hover", "font_color_pressed"]:
+		button.add_color_override(state, INK)
+
+
+func _art_texture(name: String) -> Texture:
+	var image = Image.new()
+	if image.load(ROOT + "art/" + name + ".webp") != OK:
+		push_warning("Spud Kit could not read artwork: " + name)
+		return null
+	var texture = ImageTexture.new()
+	texture.create_from_image(image, Texture.FLAG_FILTER)
+	return texture
+
+
+func _build_hero(parent: Control) -> void:
+	for name in SECTION_ART:
+		hero_textures.append(_art_texture(name))
+	hero = Panel.new()
+	hero.rect_min_size.y = 182
+	hero.rect_clip_content = true
+	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_stylebox_override("panel", _style(INK, Color("#49345c"), 14, 0))
+	parent.add_child(hero)
+
+	hero_image = TextureRect.new()
+	hero_image.expand = true
+	hero_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	hero_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(hero_image)
+	hero_image.set_anchors_and_margins_preset(Control.PRESET_WIDE)
+
+	var gradient = Gradient.new()
+	gradient.colors = PoolColorArray([INK, Color(INK.r, INK.g, INK.b, 0.0)])
+	gradient.offsets = PoolRealArray([0.24, 0.68])
+	var gradient_texture = GradientTexture.new()
+	gradient_texture.gradient = gradient
+	var veil = TextureRect.new()
+	veil.expand = true
+	veil.texture = gradient_texture
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(veil)
+	veil.set_anchors_and_margins_preset(Control.PRESET_WIDE)
+
+	var copy = VBoxContainer.new()
+	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(copy)
+	copy.set_anchors_and_margins_preset(Control.PRESET_CENTER_LEFT)
+	copy.margin_left = 26
+	copy.margin_top = -51
+	hero_title = _label(copy, "", ACCENT)
+	hero_title.add_font_override("font", _font(55))
+	hero_detail = _label(copy, "", PAPER)
+	hero_detail.add_font_override("font", _font(25))
+
+
+func _show_art(tab: int) -> void:
+	hero_title.text = SECTION_TITLES[tab]
+	hero_title.add_color_override("font_color", SECTION_COLORS[tab])
+	hero_detail.text = SECTION_DETAILS[tab]
+	hero_image.texture = hero_textures[tab]
+	hero_image.anchor_left = 0.23 if tab <= 1 else 0.0
+	hero.visible = artwork
+	art_tween.stop_all()
+	hero_image.modulate.a = 1.0
+	if artwork and motion and menu_open:
+		hero_image.modulate.a = 0.0
+		art_tween.interpolate_property(hero_image, "modulate:a", 0.0, 1.0, 0.21, Tween.TRANS_QUAD, Tween.EASE_OUT)
+		art_tween.start()
+
+
 func _row(parent: Control) -> HBoxContainer:
 	var row = HBoxContainer.new()
 	row.add_constant_override("separation", 14)
@@ -286,7 +378,7 @@ func _build() -> void:
 	var align = CenterContainer.new()
 	center.add_child(align)
 	frame = PanelContainer.new()
-	frame.rect_min_size = Vector2(1330, 796)
+	frame.rect_min_size = Vector2(1440, 904)
 	frame.theme = _theme()
 	var frame_style = _style(INK, Color("#645375"), 23, 24)
 	frame_style.border_width_top = 3
@@ -295,17 +387,25 @@ func _build() -> void:
 	frame.add_stylebox_override("panel", frame_style)
 	align.add_child(frame)
 	var body = VBoxContainer.new()
-	body.add_constant_override("separation", 18)
+	body.add_constant_override("separation", 14)
 	frame.add_child(body)
 	var top = _row(body)
+	var badge = TextureRect.new()
+	badge.rect_min_size = Vector2(76, 76)
+	badge.texture = _art_texture("badge")
+	badge.expand = true
+	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(badge)
 	var brand = VBoxContainer.new()
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(brand)
-	_label(brand, "SPUD KIT", ACCENT).add_font_override("font", _font(42))
+	_label(brand, "SPUD KIT", ACCENT).add_font_override("font", _font(43))
 	_label(brand, "BROTATO", MUTED).add_font_override("font", _font(22))
 	session = _label(top, "", MUTED)
 	session.add_font_override("font", _font(22))
-	_button(top, "Close  /  F8", "_close")
+	_button(top, "Close  ·  F8", "_close")
+	_build_hero(body)
 	views = TabContainer.new()
 	views.focus_mode = Control.FOCUS_ALL
 	views.tab_align = TabContainer.ALIGN_LEFT
@@ -322,6 +422,8 @@ func _build() -> void:
 	overlay.hide()
 	tween = Tween.new()
 	add_child(tween)
+	art_tween = Tween.new()
+	add_child(art_tween)
 	hud = PanelContainer.new()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_stylebox_override("panel", _style(INK, ACCENT, 11, 10))
@@ -337,18 +439,25 @@ func _build_money() -> void:
 	wallet.add_font_override("font", _font(36))
 	var presets = _row(page)
 	for value in [100, 1000, 10000, 99999]:
-		_button(presets, "+%d" % value, "_change_money", [value, false])
-	_label(page, "Custom amount", MUTED)
+		var preset = _button(presets, "+%d" % value, "_change_money", [value, false])
+		preset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if value == 99999:
+			_primary(preset, GOLD)
+	page.add_child(HSeparator.new())
+	_label(page, "CUSTOM AMOUNT", MUTED)
 	var edit = _row(page)
 	amount = _number(edit, 999999, 1000)
-	_button(edit, "Add", "_custom_money", [false])
+	_primary(_button(edit, "Add", "_custom_money", [false]), GOLD)
 	_button(edit, "Set balance", "_custom_money", [true])
-	_label(page, "Multiplier for positive gains during the run", MUTED)
+	var multiplier_row = _row(page)
+	var multiplier_text = _label(multiplier_row, "Gain multiplier", MUTED)
+	multiplier_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	multiplier = OptionButton.new()
+	multiplier.rect_min_size.x = 220
 	for value in MULTIPLIERS:
 		multiplier.add_item("x%d" % value)
 	multiplier.connect("item_selected", self, "_set_multiplier")
-	page.add_child(multiplier)
+	multiplier_row.add_child(multiplier)
 
 
 func _build_items() -> void:
@@ -367,6 +476,7 @@ func _build_items() -> void:
 	quantity = _number(actions, 99, 1)
 	quantity.min_value = 1
 	grant = _button(actions, "Add to inventory", "_grant_items")
+	_primary(grant, SECTION_COLORS[1])
 
 
 func _build_achievements() -> void:
@@ -386,6 +496,7 @@ func _build_achievements() -> void:
 	var actions = _row(page)
 	unlock_one = _button(actions, "Unlock selected", "_unlock", [false])
 	unlock_all = _button(actions, "Unlock all", "_unlock", [true])
+	_primary(unlock_all, SECTION_COLORS[2])
 
 
 func _build_display() -> void:
@@ -393,6 +504,7 @@ func _build_display() -> void:
 	_display_toggle(page, "FPS and frame time HUD", hud_visible, "_toggle_hud")
 	_display_toggle(page, "HUD on the right", hud_right, "_toggle_side")
 	_display_toggle(page, "Menu animation", motion, "_toggle_motion")
+	_display_toggle(page, "Illustrated backgrounds", artwork, "_toggle_artwork")
 
 
 func _display_toggle(parent: Control, title: String, enabled: bool, method: String) -> void:
@@ -419,6 +531,8 @@ func _update_controls() -> void:
 
 func _refresh_page(tab: int) -> void:
 	_cancel_confirmation()
+	status.text = ""
+	_show_art(tab)
 	if tab == 1:
 		_fill_catalog()
 	elif tab == 2:
@@ -633,6 +747,15 @@ func _toggle_side(enabled: bool) -> void:
 
 func _toggle_motion(enabled: bool) -> void:
 	motion = enabled
+	if not motion:
+		art_tween.stop_all()
+		hero_image.modulate.a = 1.0
+	_save_display()
+
+
+func _toggle_artwork(enabled: bool) -> void:
+	artwork = enabled
+	_show_art(views.current_tab)
 	_save_display()
 
 
@@ -641,5 +764,6 @@ func _save_display() -> void:
 	config.set_value("display", "hud", hud_visible)
 	config.set_value("display", "right", hud_right)
 	config.set_value("display", "motion", motion)
+	config.set_value("display", "artwork", artwork)
 	if config.save(SETTINGS) != OK:
 		status.text = "Display settings could not be saved."

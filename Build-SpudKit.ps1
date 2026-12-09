@@ -4,8 +4,9 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 New-Item -ItemType Directory -Force -Path $OutputPath | Out-Null
 $OutputPath = (Resolve-Path -LiteralPath $OutputPath).Path
+$manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'mods-unpacked/Manixpcshot-SpudKit/manifest.json') -Raw | ConvertFrom-Json
 $mod = Join-Path $OutputPath 'Manixpcshot-SpudKit.zip'
-$bundle = Join-Path $OutputPath 'SpudKit-1.0.0-Windows.zip'
+$bundle = Join-Path $OutputPath ('SpudKit-{0}-Windows.zip' -f $manifest.version_number)
 
 function Write-Zip([string] $Path, [string] $Folder, $Files) {
     $stage = $Path + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
