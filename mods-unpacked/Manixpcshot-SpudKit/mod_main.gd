@@ -9,24 +9,27 @@ const MUTED = Color("#c2b5cf")
 const ACCENT = Color("#e6f577")
 const GOLD = Color("#ffb76b")
 const FONT = preload("res://resources/fonts/raw/Anybody-Medium.ttf")
+const ITEM_DESCRIPTION = preload("res://ui/menus/shop/item_description.tscn")
 const MULTIPLIERS = [1, 2, 3, 5, 10, 25, 50, 100]
-const SECTION_ART = ["materials", "gear", "achievements", "display", "display"]
+const SECTION_ART = ["materials", "gear", "achievements", "display", "display", "gear"]
 const THEMES = [
 	{"name": "Aurora", "prefix": "aurora-", "ink": Color("#0c1429"),
 		"card": Color("#172641"), "edge": Color("#3d658b"), "accent": Color("#86ffdc")},
 	{"name": "Workshop", "prefix": "", "ink": INK,
 		"card": CARD, "edge": Color("#645375"), "accent": ACCENT}
 ]
-const ART_LEFT_ANCHORS = [[0.0, 0.0, 0.20, 0.20, 0.20], [0.23, 0.23, 0.0, 0.0, 0.0]]
-const SECTION_TITLES = ["Materials vault", "Gear catalog", "Steam achievements", "Display & HUD", "Player stats"]
+const ART_LEFT_ANCHORS = [[0.0, 0.0, 0.20, 0.20, 0.20, 0.0], [0.23, 0.23, 0.0, 0.0, 0.0, 0.23]]
+const SECTION_TITLES = ["Materials vault", "Gear catalog", "Steam achievements", "Display & HUD", "Player stats", "Character roster"]
 const SECTION_DETAILS = [
 	"Set your Materials balance and multiply gains.",
 	"Add items and weapons from the solo shop.",
 	"Browse locked achievements and review their requirements.",
 	"Choose what the performance HUD displays.",
-	"Set your base stats during a solo run."
+	"Set your base stats during a solo run.",
+	"Browse and unlock characters for this save profile."
 ]
-const SECTION_COLORS = [GOLD, Color("#6de9e5"), Color("#d3aeff"), Color("#a5f3b1"), Color("#90c5ff")]
+const SECTION_COLORS = [GOLD, Color("#6de9e5"), Color("#d3aeff"), Color("#a5f3b1"), Color("#90c5ff"), Color("#ffb9cf")]
+const CHARACTERS_TAB = 5
 const STATS = [
 	["Damage", "stat_percent_damage", "%", -99, 999],
 	["Movement speed", "stat_speed", "%", -99, 999, "speed_cap"],
@@ -64,8 +67,12 @@ var category: OptionButton
 var quantity: SpinBox
 var item_info: Label
 var catalog_count: Label
-var item_picture: TextureRect
 var item_title: Label
+var item_description: Control
+var preview_heading: Label
+var preview_timer: Timer
+var hover_row = -1
+var preview_item: Resource
 var grant: Button
 var selected_item_id = ""
 var achievement_list: ItemList
@@ -83,6 +90,19 @@ var stat_info: Label
 var stat_apply: Button
 var stat_steps: HBoxContainer
 var selected_stat = 0
+var character_list: ItemList
+var character_query: LineEdit
+var character_locked_only: CheckButton
+var character_count: Label
+var character_state: Label
+var character_description: Control
+var character_unlock: Button
+var character_unlock_all: Button
+var character_roster = []
+var selected_character_id = ""
+var character_confirmation = ""
+var character_confirm_until = 0
+var character_confirm_profile = -1
 var tween: Tween
 var art_tween: Tween
 var hero: Panel
@@ -172,6 +192,8 @@ func _process(delta: float) -> void:
 	if menu_open:
 		if confirmed_action != "" and OS.get_ticks_msec() >= confirmation_until:
 			_cancel_confirmation()
+		if character_confirmation != "" and OS.get_ticks_msec() >= character_confirm_until:
+			_cancel_character_confirmation()
 		_update_controls()
 
 
@@ -208,6 +230,8 @@ func _close() -> void:
 	art_tween.stop_all()
 	overlay.hide()
 	_cancel_confirmation()
+	_cancel_character_confirmation()
+	_reset_item_hover()
 	if paused_by_menu:
 		get_tree().paused = false
 	paused_by_menu = false
@@ -370,7 +394,7 @@ func _show_art(tab: int) -> void:
 	hero_title.text = SECTION_TITLES[tab]
 	hero_title.add_color_override("font_color", SECTION_COLORS[tab])
 	hero_detail.text = SECTION_DETAILS[tab]
-	hero.rect_min_size.y = 137 if tab == 1 or tab == 4 else 207
+	hero.rect_min_size.y = 137 if tab in [1, 4, CHARACTERS_TAB] else 207
 	var key = THEMES[theme_index].prefix + SECTION_ART[tab]
 	if artwork and not hero_textures.has(key):
 		hero_textures[key] = _art_texture(key)
@@ -480,6 +504,7 @@ func _build() -> void:
 	_build_achievements()
 	_build_display()
 	_build_stats()
+	_build_characters()
 	status = _label(body, "", GOLD)
 	status.clip_text = true
 	status.rect_min_size.y = 32
@@ -542,22 +567,49 @@ func _build_items() -> void:
 	catalog = _list(columns, "_select_item")
 	catalog.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	catalog.rect_min_size = Vector2(700, 330)
-	var details = _details_card(columns, 390)
-	item_picture = TextureRect.new()
-	item_picture.rect_min_size = Vector2(112, 112)
-	item_picture.expand = true
-	item_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	details.add_child(item_picture)
-	item_title = _label(details, "Select an item", PAPER)
-	item_title.add_font_override("font", _font(32))
-	item_title.autowrap = true
-	item_info = _label(details, "", MUTED)
-	item_info.autowrap = true
-	_label(details, "Quantity", MUTED)
-	quantity = _number(details, 99, 1)
+	var details = _details_card(columns, 550)
+	preview_heading = _label(details, "Hover over an item to see its effects", SECTION_COLORS[1])
+	preview_heading.clip_text = true
+	item_description = _build_description(details, 232)
+	var selected_row = _row(details)
+	item_title = _label(selected_row, "Select an item", PAPER)
+	item_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	item_title.clip_text = true
+	item_info = _label(selected_row, "", MUTED)
+	item_info.rect_min_size.x = 130
+	item_info.align = Label.ALIGN_RIGHT
+	item_info.clip_text = true
+	var actions = _row(details)
+	_label(actions, "Quantity", MUTED)
+	quantity = _number(actions, 99, 1)
+	quantity.rect_min_size.x = 94
 	quantity.min_value = 1
-	grant = _button(details, "Add to inventory", "_grant_items")
+	grant = _button(actions, "Add to inventory", "_grant_items")
+	grant.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_primary(grant, SECTION_COLORS[1])
+	preview_timer = Timer.new()
+	preview_timer.one_shot = true
+	preview_timer.wait_time = 0.3
+	preview_timer.connect("timeout", self, "_preview_hovered_item")
+	add_child(preview_timer)
+	catalog.connect("gui_input", self, "_catalog_input")
+	catalog.connect("mouse_exited", self, "_reset_item_hover")
+
+
+func _build_description(parent: Control, minimum_height: int = 180) -> Control:
+	var scroll = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.rect_min_size.y = minimum_height
+	scroll.scroll_horizontal_enabled = false
+	parent.add_child(scroll)
+	var description = ITEM_DESCRIPTION.instance()
+	description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	description.hide_description_if_locked_in_codex = false
+	description.silhouette_locked_items = false
+	description.show_player_stats = false
+	scroll.add_child(description)
+	description.hide()
+	return description
 
 
 func _details_card(parent: Control, width: int) -> VBoxContainer:
@@ -596,6 +648,124 @@ func _build_stats() -> void:
 		quick.hint_tooltip = "Adjust the draft, then press Set stat."
 	stat_apply = _button(details, "Set stat", "_change_stat")
 	_primary(stat_apply, SECTION_COLORS[4])
+
+
+func _build_characters() -> void:
+	var page = _page("Characters")
+	var controls = _row(page)
+	character_query = _search(controls, "Search characters", "_fill_characters")
+	character_locked_only = CheckButton.new()
+	character_locked_only.text = "Locked only"
+	character_locked_only.connect("toggled", self, "_fill_characters")
+	controls.add_child(character_locked_only)
+	character_count = _label(page, "", SECTION_COLORS[CHARACTERS_TAB])
+	var columns = _row(page)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	character_list = _list(columns, "_select_character")
+	character_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	character_list.rect_min_size = Vector2(700, 330)
+	var details = _details_card(columns, 550)
+	character_state = _label(details, "", SECTION_COLORS[CHARACTERS_TAB])
+	character_description = _build_description(details)
+	var actions = _row(details)
+	character_unlock = _button(actions, "Unlock selected", "_unlock_characters", [false])
+	character_unlock_all = _button(actions, "Unlock all", "_unlock_characters", [true])
+	_primary(character_unlock_all, SECTION_COLORS[CHARACTERS_TAB])
+
+
+func _fill_characters(_unused = null) -> void:
+	_cancel_character_confirmation()
+	var service = get_node("/root/ItemService")
+	character_roster = service.get_characters().duplicate()
+	var rows = []
+	for character in character_roster:
+		rows.append({"title": character.get_name_text(), "item": character})
+	rows.sort_custom(self, "_sort_catalog")
+	character_list.clear()
+	var query = character_query.text.strip_edges().to_lower()
+	var locked_count = 0
+	var available_count = 0
+	var restored_index = -1
+	for row in rows:
+		var character = row.item
+		var unlocked = ProgressData.characters_unlocked.has(character.my_id_hash)
+		var available = _character_available(character)
+		if available:
+			available_count += 1
+			locked_count += int(not unlocked)
+		if (character_locked_only.pressed and (unlocked or not available)) or (query != "" and not query in row.title.to_lower() and not query in character.my_id):
+			continue
+		var state = "Unavailable" if not available else ("Unlocked" if unlocked else "Locked")
+		character_list.add_item("%s   /   %s" % [row.title, state], character.get_icon())
+		var index = character_list.get_item_count() - 1
+		character_list.set_item_metadata(index, character)
+		if character.my_id == selected_character_id:
+			restored_index = index
+	character_count.text = "%d / %d AVAILABLE CHARACTERS UNLOCKED" % [available_count - locked_count, available_count]
+	character_unlock_all.disabled = locked_count == 0
+	if restored_index >= 0:
+		character_list.select(restored_index)
+		character_list.ensure_current_is_visible()
+		_select_character(restored_index)
+	else:
+		character_state.text = "Select a character"
+		character_description.hide()
+		character_unlock.disabled = true
+
+
+func _character_available(character: Resource) -> bool:
+	var service = get_node("/root/ItemService")
+	return service.get_disabled_required_update(character) == null and service.get_disabled_required_dlc_stat(character) == ""
+
+
+func _select_character(index: int) -> void:
+	_cancel_character_confirmation()
+	var character = character_list.get_item_metadata(index)
+	selected_character_id = character.my_id
+	var available = _character_available(character)
+	var unlocked = ProgressData.characters_unlocked.has(character.my_id_hash)
+	character_state.text = "Requires enabled content" if not available else ("Unlocked" if unlocked else "Locked")
+	character_description.set_item(character, 0)
+	character_description.show()
+	character_unlock.disabled = not available or unlocked
+
+
+func _cancel_character_confirmation() -> void:
+	if character_confirmation == "":
+		return
+	character_confirmation = ""
+	character_unlock.text = "Unlock selected"
+	character_unlock_all.text = "Unlock all"
+	status.text = ""
+
+
+func _unlock_characters(all: bool) -> void:
+	var selection = character_list.get_selected_items()
+	if not all and selection.empty():
+		return
+	var targets = character_roster if all else [character_list.get_item_metadata(selection[0])]
+	var action = "*" if all else targets[0].my_id
+	var profile = ProgressData.current_profile_id
+	if OS.get_ticks_msec() >= character_confirm_until or character_confirmation != action or character_confirm_profile != profile:
+		_cancel_character_confirmation()
+		character_confirmation = action
+		character_confirm_profile = profile
+		character_confirm_until = OS.get_ticks_msec() + 10000
+		var button = character_unlock_all if all else character_unlock
+		button.text = "Confirm unlock"
+		status.text = "Press again to unlock in the current save profile."
+		return
+	_cancel_character_confirmation()
+	var added = 0
+	for character in targets:
+		var id = character.my_id_hash
+		if _character_available(character) and not ProgressData.characters_unlocked.has(id):
+			ProgressData.characters_unlocked.append(id)
+			added += 1
+	if added > 0:
+		ProgressData.save()
+	_fill_characters()
+	status.text = "Unlocked %d. Reopen character selection to see the updated roster." % added if added > 0 else "No locked characters to add."
 
 
 func _build_achievements() -> void:
@@ -672,12 +842,15 @@ func _update_controls() -> void:
 		wallet.text = "Start a solo run to edit Materials."
 		multiplier.disabled = true
 	grant.disabled = not _in_shop() or catalog.get_selected_items().empty()
+	grant.text = "Add to inventory" if _in_shop() else "Use solo shop"
 	if views.current_tab == 4:
 		_update_stat_readout()
 
 
 func _refresh_page(tab: int) -> void:
 	_cancel_confirmation()
+	_cancel_character_confirmation()
+	_reset_item_hover()
 	status.text = ""
 	_show_art(tab)
 	if tab == 1:
@@ -686,6 +859,8 @@ func _refresh_page(tab: int) -> void:
 		_fill_achievements()
 	elif tab == 4:
 		_select_stat(selected_stat)
+	elif tab == CHARACTERS_TAB:
+		_fill_characters()
 
 
 func _scene_path() -> String:
@@ -728,10 +903,11 @@ func _set_multiplier(index: int) -> void:
 func _fill_catalog(_unused = null) -> void:
 	var service = get_node("/root/ItemService")
 	var query = filter.text.strip_edges().to_lower()
+	_reset_item_hover()
 	catalog.clear()
-	item_picture.texture = null
+	_show_item_description(null, false)
 	item_title.text = "Select an item"
-	item_info.text = "Add gear from the solo shop between waves."
+	item_info.text = ""
 	var equipment = []
 	if category.selected != 2:
 		equipment += service.get_items()
@@ -758,7 +934,7 @@ func _fill_catalog(_unused = null) -> void:
 			restored_index = index
 	catalog_count.text = "%d MATCHES" % catalog.get_item_count()
 	if catalog.get_item_count() == 0:
-		item_info.text = "No gear matches this search."
+		item_title.text = "No gear matches this search."
 	if restored_index >= 0:
 		catalog.select(restored_index)
 		catalog.ensure_current_is_visible()
@@ -781,9 +957,9 @@ func _sort_catalog(a: Dictionary, b: Dictionary) -> bool:
 func _select_item(index: int) -> void:
 	var item = catalog.get_item_metadata(index)
 	selected_item_id = item.my_id
-	item_title.text = tr(item.name)
-	item_picture.texture = item.icon
-	item_info.text = "Weapon / Tier %d" % (int(item.tier) + 1) if item is WeaponData else "Item"
+	item_title.text = "Selected: " + item.get_name_text()
+	_show_item_description(item, false)
+	item_info.text = ""
 	if _is_solo_run():
 		var owned = 0
 		if item is WeaponData:
@@ -792,10 +968,50 @@ func _select_item(index: int) -> void:
 					owned += 1
 		else:
 			owned = run.get_nb_item(item.my_id_hash, 0)
-		item_info.text += "\nOwned: %d" % owned
-	if not _in_shop():
-		item_info.text += "\nOpen the solo shop to add it."
+		item_info.text = "Owned: %d" % owned
 	_update_controls()
+
+
+func _catalog_input(event: InputEvent) -> void:
+	if not event is InputEventMouseMotion:
+		return
+	var index = catalog.get_item_at_position(event.position, true)
+	if index == hover_row:
+		return
+	hover_row = index
+	preview_timer.stop()
+	if index >= 0:
+		preview_timer.start()
+	else:
+		_reset_item_hover()
+
+
+func _preview_hovered_item() -> void:
+	if menu_open and views.current_tab == 1 and hover_row >= 0 and hover_row < catalog.get_item_count():
+		_show_item_description(catalog.get_item_metadata(hover_row), true)
+
+
+func _reset_item_hover() -> void:
+	if hover_row < 0:
+		return
+	hover_row = -1
+	preview_timer.stop()
+	var selection = catalog.get_selected_items()
+	_show_item_description(catalog.get_item_metadata(selection[0]) if not selection.empty() else null, false)
+
+
+func _show_item_description(item: Resource, hovering: bool) -> void:
+	if item == null:
+		preview_item = null
+		item_description.hide()
+		preview_heading.text = "Hover over an item to see its effects"
+		return
+	preview_heading.text = "HOVER PREVIEW" if hovering else "ITEM EFFECTS"
+	if item != preview_item:
+		item_description.get_parent().scroll_vertical = 0
+		item_description.set_item(item, 0)
+		preview_item = item
+	item_description.show()
 
 
 func _stats_available() -> bool:
