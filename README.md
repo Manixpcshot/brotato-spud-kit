@@ -1,0 +1,32 @@
+# Spud Kit for Brotato
+
+Spud Kit adds a solo menu for Materials, items and weapons, Steam achievements, and an FPS overlay. It uses Brotato's built-in Godot Mod Loader. Tested with the Steam build of Brotato 1.2.0.6.
+
+## Launch on Windows
+
+Get the Windows ZIP from [GitHub Releases](https://github.com/Manixpcshot/brotato-spud-kit/releases/latest).
+
+1. Extract the Windows ZIP into a folder.
+2. With Steam open and Brotato closed, double-click **Launch-SpudKit.cmd**. Keep the included ZIP and PowerShell file next to the CMD.
+3. In Brotato, use **F5** or **F8** to open and close the menu. **Esc** also closes it.
+
+The launcher finds Brotato through Steam's library folders. For a manually selected installation, pass its game folder as the first argument to the CMD.
+
+Steam's Brotato build loads subscribed Workshop mods by default. The launcher creates a separate local resource pack for Spud Kit in **%LOCALAPPDATA%\SpudKit**, which takes about 282 MB. The special launch uses local mods. Starting Brotato normally through Steam uses its original game pack and your Workshop mods. Both launches use the normal Brotato save location.
+
+## Menu
+
+| Tab | Features |
+|---|---|
+| Materials | See the current balance, add presets up to 99,999, add or set a custom amount, or apply a gain multiplier from ×1 to ×100. The multiplier resets when starting or restarting a run. |
+| Items | Search the loaded catalog or filter by items and weapons. Choose a quantity and grant gear in the solo shop between waves. Character slot limits and item limits still apply. |
+| Achievements | Browse Steam achievements, search names and descriptions, and filter locked entries. Confirm **Unlock selected** or **Unlock all** by pressing the same button again within ten seconds. Unlock all includes entries outside the filter. |
+| Display | Set FPS, frame time, and resolution display visibility and position. Toggle menu animation. |
+
+## Build from source
+
+Run **Build-SpudKit.ps1** to create the mod ZIP and Windows bundle in **dist**. The build uses Windows PowerShell and the .NET ZIP library. It does not redistribute Brotato's game files.
+
+## راهنمای فارسی
+
+فایل ویندوز را کامل استخراج کن و با استیم باز و بازی بسته، **Launch-SpudKit.cmd** را اجرا کن. با **F5** یا **F8** منوی مود باز می‌شود. آیتم و اسلحه را در فروشگاه بین موج‌ها بگیر. برای باز کردن تکی یا گروهی دستاوردها، همان دکمه را ظرف ده ثانیه دوباره بزن. برای استفاده از مودهای Workshop، بازی را از خود استیم اجرا کن.
