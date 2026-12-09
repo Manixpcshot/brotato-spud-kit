@@ -19,9 +19,10 @@ Steam's Brotato build loads subscribed Workshop mods by default. The launcher cr
 | Tab | Features |
 |---|---|
 | Materials | See the current balance, add presets up to 99,999, add or set a custom amount, or apply a gain multiplier from ×1 to ×100. The multiplier resets when starting or restarting a run. |
-| Items | Search the loaded catalog or filter by items and weapons. Choose a quantity and grant gear in the solo shop between waves. Character slot limits and item limits still apply. |
+| Items | Search the larger catalog and preview gear in the details panel. Choose a quantity and grant gear in the solo shop between waves. Character slot limits and item limits still apply. |
 | Achievements | Browse Steam achievements, search names and descriptions, and filter locked entries. Confirm **Unlock selected** or **Unlock all** by pressing the same button again within ten seconds. Unlock all includes entries outside the filter. |
-| Display | Set FPS, frame time, and resolution display visibility and position. Toggle menu animation and illustrated backgrounds. |
+| Display | Switch between the Aurora and Workshop themes. Toggle illustrations and animation or adjust FPS HUD visibility and position. |
+| Stats | Set 16 base stats during solo waves and in the shop, including damage, movement speed, attack speed, Max HP, and armor. The effective value includes bonuses and applicable game caps. Changes apply to the current run. |
 
 Each tab has its own illustration. See [ARTWORK.md](ARTWORK.md) for the artwork and prompts.
 

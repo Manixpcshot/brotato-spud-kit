@@ -1,8 +1,22 @@
 # Spud Kit artwork
 
-The five WebP assets in `mods-unpacked/Manixpcshot-SpudKit/art` were generated with the built-in ImageGen tool and prepared as small in-game textures. The achievements and display images are the two halves of one generated sheet. The badge retains its transparent background.
+The WebP assets in `mods-unpacked/Manixpcshot-SpudKit/art` were generated with the built-in ImageGen tool and prepared as small in-game textures. The badge retains its transparent background.
 
-## Image prompts
+## Aurora theme
+
+### Materials and gear
+
+A production contact sheet for two original extremely wide background banners in the Aurora theme of Spud Kit, a Brotato mod. Exact layout: 2 equal horizontal rows meeting exactly at 50% image height; no separator, with a different complete banner in each row. Each banner has a deep midnight navy left 47%, almost featureless for text to be added later. On the right half only, centered vertically with plenty of top and bottom padding: TOP a spill of warm luminous amber coins and emerald seed crystals from an open indigo glass vault, BOTTOM a suspended translucent cyan tool kit with chunky futuristic workshop tools and glowing teal shapes. Art direction: ink blue and violet night, luminous mint/cyan and restrained warm apricot, polished miniature 3D diorama, luminous translucent resin, subtle film grain, clean cinematic composition distinct from industrial purple. Keep recognizable shapes inside each row's own edges. No words, digits, UI buttons, logos, game characters or watermarks.
+
+### Achievements
+
+Panoramic illustrated game menu artwork with the focal object at the very right: a violet crystal trophy surrounded by orbiting amber stars atop a small obsidian platform under a mint aurora. Beautiful big clear silhouette, vivid blue edges, translucent polished resin miniature, dark ink-blue snowy background. The left 55 percent is quiet navy for overlaid words. No type, numerals, HUD, logos, characters or watermark. Wide and low. The crystal trophy fits inside the central horizontal band.
+
+### Display
+
+A beautiful panoramic illustrated desktop background 6:1, no lettering. A crystal performance monitor sitting among violet rocks under mint northern lights, with ascending stylized glass bars and glowing physical switches, like a blue sci-fi miniature in translucent resin. Put the object at the right and leave the left half dark blue and empty. Wide and low. No letters, numerals, interfaces, watermark or video game characters.
+
+## Workshop theme
 
 ### Materials
 

@@ -10,15 +10,41 @@ const ACCENT = Color("#e6f577")
 const GOLD = Color("#ffb76b")
 const FONT = preload("res://resources/fonts/raw/Anybody-Medium.ttf")
 const MULTIPLIERS = [1, 2, 3, 5, 10, 25, 50, 100]
-const SECTION_ART = ["materials", "gear", "achievements", "display"]
-const SECTION_TITLES = ["Materials vault", "Gear catalog", "Steam achievements", "Display & HUD"]
+const SECTION_ART = ["materials", "gear", "achievements", "display", "display"]
+const THEMES = [
+	{"name": "Aurora", "prefix": "aurora-", "ink": Color("#0c1429"),
+		"card": Color("#172641"), "edge": Color("#3d658b"), "accent": Color("#86ffdc")},
+	{"name": "Workshop", "prefix": "", "ink": INK,
+		"card": CARD, "edge": Color("#645375"), "accent": ACCENT}
+]
+const ART_LEFT_ANCHORS = [[0.0, 0.0, 0.20, 0.20, 0.20], [0.23, 0.23, 0.0, 0.0, 0.0]]
+const SECTION_TITLES = ["Materials vault", "Gear catalog", "Steam achievements", "Display & HUD", "Player stats"]
 const SECTION_DETAILS = [
 	"Set your Materials balance and multiply gains.",
 	"Add items and weapons from the solo shop.",
 	"Browse locked achievements and review their requirements.",
-	"Choose what the performance HUD displays."
+	"Choose what the performance HUD displays.",
+	"Set your base stats during a solo run."
 ]
-const SECTION_COLORS = [GOLD, Color("#6de9e5"), Color("#d3aeff"), Color("#a5f3b1")]
+const SECTION_COLORS = [GOLD, Color("#6de9e5"), Color("#d3aeff"), Color("#a5f3b1"), Color("#90c5ff")]
+const STATS = [
+	["Damage", "stat_percent_damage", "%", -99, 999],
+	["Movement speed", "stat_speed", "%", -99, 999, "speed_cap"],
+	["Attack speed", "stat_attack_speed", "%", -99, 999],
+	["Max HP", "stat_max_hp", "", 1, 999, "hp_cap"],
+	["Armor", "stat_armor", "", -99, 999],
+	["Dodge", "stat_dodge", "%", -99, 999, "dodge_cap"],
+	["Critical chance", "stat_crit_chance", "%", -99, 999, "crit_chance_cap"],
+	["Life steal", "stat_lifesteal", "%", -99, 100],
+	["Melee damage", "stat_melee_damage", "", -99, 999],
+	["Ranged damage", "stat_ranged_damage", "", -99, 999],
+	["Elemental damage", "stat_elemental_damage", "", -99, 999],
+	["HP regeneration", "stat_hp_regeneration", "", -99, 999],
+	["Range", "stat_range", "", -99, 999],
+	["Engineering", "stat_engineering", "", -99, 999],
+	["Luck", "stat_luck", "", -99, 999],
+	["Harvesting", "stat_harvesting", "", -99, 999]
+]
 
 var layer: CanvasLayer
 var overlay: Control
@@ -28,6 +54,7 @@ var hud: PanelContainer
 var hud_label: Label
 var status: Label
 var wallet: Label
+var brand_title: Label
 var session: Label
 var amount: SpinBox
 var multiplier: OptionButton
@@ -36,21 +63,32 @@ var filter: LineEdit
 var category: OptionButton
 var quantity: SpinBox
 var item_info: Label
+var catalog_count: Label
+var item_picture: TextureRect
+var item_title: Label
 var grant: Button
 var achievement_list: ItemList
 var achievement_filter: LineEdit
 var locked_only: CheckButton
 var achievement_info: Label
 var achievement_count: Label
+var achievement_bar: ProgressBar
 var unlock_one: Button
 var unlock_all: Button
+var stat_list: ItemList
+var stat_amount: SpinBox
+var stat_title: Label
+var stat_info: Label
+var stat_apply: Button
+var selected_stat = 0
 var tween: Tween
 var art_tween: Tween
 var hero: Panel
 var hero_image: TextureRect
 var hero_title: Label
 var hero_detail: Label
-var hero_textures = []
+var hero_gradient: Gradient
+var hero_textures = {}
 var run: Node
 var steam: Object
 var active_scene: Node
@@ -62,6 +100,7 @@ var hud_visible = true
 var hud_right = false
 var motion = true
 var artwork = true
+var theme_index = 0
 var sample = 0.0
 var confirmed_action = ""
 var confirmation_until = 0
@@ -87,6 +126,9 @@ func _start() -> void:
 		hud_right = config.get_value("display", "right", false) == true
 		motion = config.get_value("display", "motion", true) == true
 		artwork = config.get_value("display", "artwork", true) == true
+		var saved_theme = config.get_value("display", "theme", 0)
+		if typeof(saved_theme) == TYPE_INT and saved_theme >= 0 and saved_theme < THEMES.size():
+			theme_index = saved_theme
 	_build()
 	print("[Spud Kit] Ready. Press F5 or F8.")
 
@@ -193,36 +235,60 @@ func _font(size: int) -> DynamicFont:
 
 
 func _theme() -> Theme:
+	var palette = THEMES[theme_index]
+	var ink: Color = palette.ink
+	var card: Color = palette.card
+	var edge: Color = palette.edge
+	var accent: Color = palette.accent
 	var theme = Theme.new()
 	theme.default_font = _font(27)
-	var focus = _style(Color(0, 0, 0, 0), GOLD, 12, 0)
+	var focus = _style(Color(0, 0, 0, 0), accent, 12, 0)
 	focus.draw_center = false
 	for kind in ["Button", "OptionButton", "CheckButton"]:
-		theme.set_stylebox("normal", kind, _style(CARD, Color("#514460"), 12, 15))
-		theme.set_stylebox("hover", kind, _style(Color("#3a304b"), ACCENT, 12, 15))
-		theme.set_stylebox("pressed", kind, _style(Color("#49405a"), ACCENT, 12, 15))
-		theme.set_stylebox("disabled", kind, _style(INK, Color("#42374e"), 12, 15))
+		theme.set_stylebox("normal", kind, _style(card.lightened(0.06), edge, 12, 15))
+		theme.set_stylebox("hover", kind, _style(card.lightened(0.14), accent, 12, 15))
+		theme.set_stylebox("pressed", kind, _style(card.lightened(0.2), accent, 12, 15))
+		theme.set_stylebox("disabled", kind, _style(ink, edge.darkened(0.32), 12, 15))
 		theme.set_stylebox("focus", kind, focus)
 		theme.set_color("font_color", kind, PAPER)
-		theme.set_color("font_color_hover", kind, ACCENT)
+		theme.set_color("font_color_hover", kind, accent)
 		theme.set_color("font_color_disabled", kind, MUTED.darkened(0.25))
-	theme.set_stylebox("normal", "LineEdit", _style(INK, Color("#655371"), 11, 12))
+	theme.set_stylebox("normal", "LineEdit", _style(ink, edge, 11, 12))
 	theme.set_stylebox("focus", "LineEdit", focus)
 	theme.set_color("font_color_placeholder", "LineEdit", MUTED)
 	theme.set_color("font_color", "LineEdit", PAPER)
-	theme.set_color("cursor_color", "LineEdit", ACCENT)
-	theme.set_stylebox("bg", "ItemList", _style(INK, Color("#514460"), 12, 12))
-	theme.set_stylebox("selected_focus", "ItemList", _style(Color("#3a304b"), ACCENT, 8, 6))
-	theme.set_stylebox("selected", "ItemList", _style(Color("#3a304b"), Color("#746480"), 8, 6))
+	theme.set_color("cursor_color", "LineEdit", accent)
+	theme.set_stylebox("bg", "ItemList", _style(ink, edge, 12, 12))
+	theme.set_stylebox("selected_focus", "ItemList", _style(card.lightened(0.14), accent, 8, 6))
+	theme.set_stylebox("selected", "ItemList", _style(card.lightened(0.11), edge, 8, 6))
 	theme.set_color("font_color", "ItemList", PAPER)
-	theme.set_color("font_color_selected", "ItemList", ACCENT)
+	theme.set_color("font_color_selected", "ItemList", accent)
 	theme.set_constant("vseparation", "ItemList", 12)
-	theme.set_stylebox("panel", "TabContainer", _style(CARD, Color("#514460"), 13, 22))
-	theme.set_stylebox("tab_fg", "TabContainer", _style(CARD, ACCENT, 10, 15))
-	theme.set_stylebox("tab_bg", "TabContainer", _style(INK, Color("#514460"), 10, 15))
-	theme.set_color("font_color_fg", "TabContainer", ACCENT)
+	theme.set_stylebox("panel", "TabContainer", _style(card, edge, 13, 22))
+	theme.set_stylebox("tab_fg", "TabContainer", _style(card, accent, 10, 15))
+	theme.set_stylebox("tab_bg", "TabContainer", _style(ink, edge, 10, 15))
+	theme.set_color("font_color_fg", "TabContainer", accent)
 	theme.set_color("font_color_bg", "TabContainer", PAPER)
+	theme.set_stylebox("bg", "ProgressBar", _style(ink, edge, 7, 0))
+	theme.set_stylebox("fg", "ProgressBar", _style(SECTION_COLORS[2], SECTION_COLORS[2], 7, 0))
 	return theme
+
+
+func _apply_theme() -> void:
+	var palette = THEMES[theme_index]
+	var ink: Color = palette.ink
+	var accent: Color = palette.accent
+	frame.theme = _theme()
+	var frame_style = _style(ink, palette.edge, 23, 24)
+	frame_style.border_width_top = 3
+	frame_style.shadow_color = Color(0, 0, 0, 0.62)
+	frame_style.shadow_size = 18
+	frame.add_stylebox_override("panel", frame_style)
+	hero.add_stylebox_override("panel", _style(ink, palette.edge, 14, 0))
+	hero_gradient.colors = PoolColorArray([ink, Color(ink.r, ink.g, ink.b, 0.0)])
+	brand_title.add_color_override("font_color", accent)
+	hud.add_stylebox_override("panel", _style(ink, accent, 11, 10))
+	hud_label.add_color_override("font_color", accent)
 
 
 func _label(parent: Control, value: String, color: Color = PAPER) -> Label:
@@ -261,10 +327,8 @@ func _art_texture(name: String) -> Texture:
 
 
 func _build_hero(parent: Control) -> void:
-	for name in SECTION_ART:
-		hero_textures.append(_art_texture(name))
 	hero = Panel.new()
-	hero.rect_min_size.y = 182
+	hero.rect_min_size.y = 207
 	hero.rect_clip_content = true
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero.add_stylebox_override("panel", _style(INK, Color("#49345c"), 14, 0))
@@ -277,11 +341,10 @@ func _build_hero(parent: Control) -> void:
 	hero.add_child(hero_image)
 	hero_image.set_anchors_and_margins_preset(Control.PRESET_WIDE)
 
-	var gradient = Gradient.new()
-	gradient.colors = PoolColorArray([INK, Color(INK.r, INK.g, INK.b, 0.0)])
-	gradient.offsets = PoolRealArray([0.24, 0.68])
+	hero_gradient = Gradient.new()
+	hero_gradient.offsets = PoolRealArray([0.24, 0.68])
 	var gradient_texture = GradientTexture.new()
-	gradient_texture.gradient = gradient
+	gradient_texture.gradient = hero_gradient
 	var veil = TextureRect.new()
 	veil.expand = true
 	veil.texture = gradient_texture
@@ -305,8 +368,12 @@ func _show_art(tab: int) -> void:
 	hero_title.text = SECTION_TITLES[tab]
 	hero_title.add_color_override("font_color", SECTION_COLORS[tab])
 	hero_detail.text = SECTION_DETAILS[tab]
-	hero_image.texture = hero_textures[tab]
-	hero_image.anchor_left = 0.23 if tab <= 1 else 0.0
+	hero.rect_min_size.y = 137 if tab == 1 or tab == 4 else 207
+	var key = THEMES[theme_index].prefix + SECTION_ART[tab]
+	if artwork and not hero_textures.has(key):
+		hero_textures[key] = _art_texture(key)
+	hero_image.texture = hero_textures.get(key)
+	hero_image.anchor_left = ART_LEFT_ANCHORS[theme_index][tab]
 	hero.visible = artwork
 	art_tween.stop_all()
 	hero_image.modulate.a = 1.0
@@ -378,13 +445,7 @@ func _build() -> void:
 	var align = CenterContainer.new()
 	center.add_child(align)
 	frame = PanelContainer.new()
-	frame.rect_min_size = Vector2(1440, 904)
-	frame.theme = _theme()
-	var frame_style = _style(INK, Color("#645375"), 23, 24)
-	frame_style.border_width_top = 3
-	frame_style.shadow_color = Color(0, 0, 0, 0.62)
-	frame_style.shadow_size = 18
-	frame.add_stylebox_override("panel", frame_style)
+	frame.rect_min_size = Vector2(1570, 979)
 	align.add_child(frame)
 	var body = VBoxContainer.new()
 	body.add_constant_override("separation", 14)
@@ -400,7 +461,8 @@ func _build() -> void:
 	var brand = VBoxContainer.new()
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(brand)
-	_label(brand, "SPUD KIT", ACCENT).add_font_override("font", _font(43))
+	brand_title = _label(brand, "SPUD KIT", ACCENT)
+	brand_title.add_font_override("font", _font(43))
 	_label(brand, "BROTATO", MUTED).add_font_override("font", _font(22))
 	session = _label(top, "", MUTED)
 	session.add_font_override("font", _font(22))
@@ -415,6 +477,7 @@ func _build() -> void:
 	_build_items()
 	_build_achievements()
 	_build_display()
+	_build_stats()
 	status = _label(body, "", GOLD)
 	status.clip_text = true
 	status.rect_min_size.y = 32
@@ -426,10 +489,10 @@ func _build() -> void:
 	add_child(art_tween)
 	hud = PanelContainer.new()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_stylebox_override("panel", _style(INK, ACCENT, 11, 10))
 	layer.add_child(hud)
 	hud_label = _label(hud, "", ACCENT)
 	hud_label.add_font_override("font", _font(25))
+	_apply_theme()
 	_position_hud()
 
 
@@ -469,19 +532,74 @@ func _build_items() -> void:
 		category.add_item(value)
 	category.connect("item_selected", self, "_fill_catalog")
 	controls.add_child(category)
-	catalog = _list(page, "_select_item")
-	item_info = _label(page, "", MUTED)
-	var actions = _row(page)
-	_label(actions, "Quantity", MUTED)
-	quantity = _number(actions, 99, 1)
+	catalog_count = _label(page, "", SECTION_COLORS[1])
+	var columns = _row(page)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	columns.add_constant_override("separation", 20)
+	catalog = _list(columns, "_select_item")
+	catalog.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	catalog.rect_min_size = Vector2(700, 330)
+	var details = _details_card(columns, 390)
+	item_picture = TextureRect.new()
+	item_picture.rect_min_size = Vector2(112, 112)
+	item_picture.expand = true
+	item_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	details.add_child(item_picture)
+	item_title = _label(details, "Select an item", PAPER)
+	item_title.add_font_override("font", _font(32))
+	item_title.autowrap = true
+	item_info = _label(details, "", MUTED)
+	item_info.autowrap = true
+	_label(details, "Quantity", MUTED)
+	quantity = _number(details, 99, 1)
 	quantity.min_value = 1
-	grant = _button(actions, "Add to inventory", "_grant_items")
+	grant = _button(details, "Add to inventory", "_grant_items")
 	_primary(grant, SECTION_COLORS[1])
+
+
+func _details_card(parent: Control, width: int) -> VBoxContainer:
+	var panel = PanelContainer.new()
+	panel.rect_min_size.x = width
+	panel.add_stylebox_override("panel", _style(Color(0.06, 0.09, 0.15, 0.48), Color("#536483"), 14, 18))
+	parent.add_child(panel)
+	var details = VBoxContainer.new()
+	details.add_constant_override("separation", 12)
+	panel.add_child(details)
+	return details
+
+
+func _build_stats() -> void:
+	var page = _page("Stats")
+	var columns = _row(page)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	columns.add_constant_override("separation", 20)
+	stat_list = _list(columns, "_select_stat")
+	stat_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stat_list.rect_min_size = Vector2(655, 330)
+	for stat in STATS:
+		stat_list.add_item(stat[0])
+	stat_list.select(0)
+	var details = _details_card(columns, 477)
+	stat_title = _label(details, "Damage", SECTION_COLORS[4])
+	stat_title.add_font_override("font", _font(34))
+	stat_info = _label(details, "", MUTED)
+	stat_info.autowrap = true
+	_label(details, "New base value", MUTED)
+	stat_amount = _number(details, 999, 0)
+	stat_apply = _button(details, "Set stat", "_change_stat")
+	_primary(stat_apply, SECTION_COLORS[4])
 
 
 func _build_achievements() -> void:
 	var page = _page("Achievements")
-	achievement_count = _label(page, "", ACCENT)
+	var progress_row = _row(page)
+	achievement_count = _label(progress_row, "", SECTION_COLORS[2])
+	achievement_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	achievement_bar = ProgressBar.new()
+	achievement_bar.percent_visible = false
+	achievement_bar.rect_min_size = Vector2(260, 14)
+	achievement_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	progress_row.add_child(achievement_bar)
 	var controls = _row(page)
 	achievement_filter = _search(controls, "Search Steam achievements", "_fill_achievements")
 	locked_only = CheckButton.new()
@@ -501,10 +619,29 @@ func _build_achievements() -> void:
 
 func _build_display() -> void:
 	var page = _page("Display")
-	_display_toggle(page, "FPS and frame time HUD", hud_visible, "_toggle_hud")
-	_display_toggle(page, "HUD on the right", hud_right, "_toggle_side")
-	_display_toggle(page, "Menu animation", motion, "_toggle_motion")
-	_display_toggle(page, "Illustrated backgrounds", artwork, "_toggle_artwork")
+	var options = _row(page)
+	options.add_constant_override("separation", 20)
+	var appearance = VBoxContainer.new()
+	appearance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	appearance.add_constant_override("separation", 14)
+	options.add_child(appearance)
+	_label(appearance, "APPEARANCE", SECTION_COLORS[3])
+	var chooser = OptionButton.new()
+	for palette in THEMES:
+		chooser.add_item(palette.name)
+	chooser.select(theme_index)
+	chooser.connect("item_selected", self, "_set_theme")
+	appearance.add_child(chooser)
+	_display_toggle(appearance, "Illustrated backgrounds", artwork, "_toggle_artwork")
+	_display_toggle(appearance, "Menu animation", motion, "_toggle_motion")
+
+	var telemetry = VBoxContainer.new()
+	telemetry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	telemetry.add_constant_override("separation", 14)
+	options.add_child(telemetry)
+	_label(telemetry, "PERFORMANCE HUD", SECTION_COLORS[3])
+	_display_toggle(telemetry, "FPS and frame time", hud_visible, "_toggle_hud")
+	_display_toggle(telemetry, "Position on the right", hud_right, "_toggle_side")
 
 
 func _display_toggle(parent: Control, title: String, enabled: bool, method: String) -> void:
@@ -527,6 +664,8 @@ func _update_controls() -> void:
 		wallet.text = "Start a solo run to edit Materials."
 		multiplier.disabled = true
 	grant.disabled = not _in_shop() or catalog.get_selected_items().empty()
+	if views.current_tab == 4:
+		_update_stat_readout()
 
 
 func _refresh_page(tab: int) -> void:
@@ -537,6 +676,8 @@ func _refresh_page(tab: int) -> void:
 		_fill_catalog()
 	elif tab == 2:
 		_fill_achievements()
+	elif tab == 4:
+		_select_stat(selected_stat)
 
 
 func _scene_path() -> String:
@@ -580,6 +721,8 @@ func _fill_catalog(_unused = null) -> void:
 	var service = get_node("/root/ItemService")
 	var query = filter.text.strip_edges().to_lower()
 	catalog.clear()
+	item_picture.texture = null
+	item_title.text = "Select an item"
 	item_info.text = "Add gear from the solo shop between waves."
 	var equipment = []
 	if category.selected != 2:
@@ -601,6 +744,7 @@ func _fill_catalog(_unused = null) -> void:
 		var kind = "Weapon / Tier %d" % (int(item.tier) + 1) if item is WeaponData else "Item"
 		catalog.add_item("%s   /   %s" % [row.title, kind], item.icon)
 		catalog.set_item_metadata(catalog.get_item_count() - 1, item)
+	catalog_count.text = "%d MATCHES" % catalog.get_item_count()
 	if catalog.get_item_count() == 0:
 		item_info.text = "No gear matches this search."
 	_update_controls()
@@ -612,8 +756,58 @@ func _sort_catalog(a: Dictionary, b: Dictionary) -> bool:
 
 func _select_item(index: int) -> void:
 	var item = catalog.get_item_metadata(index)
-	item_info.text = tr(item.name) + "   /   " + item.my_id
+	item_title.text = tr(item.name)
+	item_picture.texture = item.icon
+	item_info.text = "Weapon / Tier %d" % (int(item.tier) + 1) if item is WeaponData else "Item"
+	if not _in_shop():
+		item_info.text += "\nOpen the solo shop to add it."
 	_update_controls()
+
+
+func _stats_available() -> bool:
+	if not _is_solo_run() or not run.has_method("spud_kit_set_stat"):
+		return false
+	if _in_shop():
+		return true
+	var scene = get_tree().current_scene
+	return not scene._players.empty() and is_instance_valid(scene._players[0])
+
+
+func _select_stat(index: int) -> void:
+	selected_stat = index
+	var stat = STATS[index]
+	stat_title.text = stat[0]
+	stat_amount.min_value = stat[3]
+	stat_amount.max_value = stat[4]
+	stat_amount.value = run.get_player_effect(Keys.generate_hash(stat[1]), 0) if _stats_available() else 0
+	_update_stat_readout()
+
+
+func _update_stat_readout() -> void:
+	var available = _stats_available()
+	stat_apply.disabled = not available
+	stat_amount.editable = available
+	if not available:
+		stat_info.text = "Start a solo run or open its shop to edit stats."
+		return
+	var stat = STATS[selected_stat]
+	var key = Keys.generate_hash(stat[1])
+	var effective = Utils.get_stat(key, 0)
+	if stat.size() == 6:
+		effective = min(effective, run.get_player_effect(Keys.generate_hash(stat[5]), 0))
+	stat_info.text = "Base: %d%s\nEffective: %s%s" % [
+		int(run.get_player_effect(key, 0)), stat[2], str(stepify(effective, 0.1)), stat[2]
+	]
+
+
+func _change_stat() -> void:
+	if not _stats_available():
+		return
+	var stat = STATS[selected_stat]
+	var value = int(stat_amount.value)
+	run.spud_kit_set_stat(Keys.generate_hash(stat[1]), value)
+	_update_stat_readout()
+	status.text = "%s base set to %d%s." % [stat[0], value, stat[2]]
 
 
 func _grant_items() -> void:
@@ -648,6 +842,7 @@ func _fill_achievements(_unused = null) -> void:
 	unlock_all.disabled = true
 	achievement_info.text = "Unlocks are submitted to your Steam profile."
 	var total = int(steam.getNumAchievements()) if _steam_available() else 0
+	achievement_bar.visible = total > 0
 	if total <= 0:
 		achievement_count.text = "Steam achievements unavailable. Open Brotato from Steam."
 		return
@@ -670,6 +865,8 @@ func _fill_achievements(_unused = null) -> void:
 		achievement_list.set_item_metadata(row, {"id": id, "done": done, "desc": desc})
 		achievement_list.set_item_tooltip(row, desc)
 	achievement_count.text = "%d / %d STEAM ACHIEVEMENTS UNLOCKED" % [complete, total]
+	achievement_bar.max_value = total
+	achievement_bar.value = complete
 	unlock_all.disabled = complete == total or achievement_count_loaded != total
 
 
@@ -759,11 +956,19 @@ func _toggle_artwork(enabled: bool) -> void:
 	_save_display()
 
 
+func _set_theme(index: int) -> void:
+	theme_index = index
+	_apply_theme()
+	_show_art(views.current_tab)
+	_save_display()
+
+
 func _save_display() -> void:
 	var config = ConfigFile.new()
 	config.set_value("display", "hud", hud_visible)
 	config.set_value("display", "right", hud_right)
 	config.set_value("display", "motion", motion)
 	config.set_value("display", "artwork", artwork)
+	config.set_value("display", "theme", theme_index)
 	if config.save(SETTINGS) != OK:
 		status.text = "Display settings could not be saved."

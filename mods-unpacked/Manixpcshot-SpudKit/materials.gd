@@ -18,3 +18,9 @@ func add_gold(value: int, player_index: int) -> void:
 func spud_kit_set_materials(value: int) -> void:
 	players_data[0].gold = value
 	emit_signal("gold_changed", value, 0)
+
+
+func spud_kit_set_stat(stat_key: int, value: int) -> void:
+	players_data[0].effects[stat_key] = value
+	LinkedStats.reset_player(0)
+	emit_signal("stats_updated", 0)
