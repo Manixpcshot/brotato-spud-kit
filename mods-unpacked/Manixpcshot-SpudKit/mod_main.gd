@@ -67,6 +67,7 @@ var catalog_count: Label
 var item_picture: TextureRect
 var item_title: Label
 var grant: Button
+var selected_item_id = ""
 var achievement_list: ItemList
 var achievement_filter: LineEdit
 var locked_only: CheckButton
@@ -80,6 +81,7 @@ var stat_amount: SpinBox
 var stat_title: Label
 var stat_info: Label
 var stat_apply: Button
+var stat_steps: HBoxContainer
 var selected_stat = 0
 var tween: Tween
 var art_tween: Tween
@@ -532,6 +534,7 @@ func _build_items() -> void:
 		category.add_item(value)
 	category.connect("item_selected", self, "_fill_catalog")
 	controls.add_child(category)
+	_button(controls, "Clear", "_clear_item_search")
 	catalog_count = _label(page, "", SECTION_COLORS[1])
 	var columns = _row(page)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -586,6 +589,11 @@ func _build_stats() -> void:
 	stat_info.autowrap = true
 	_label(details, "New base value", MUTED)
 	stat_amount = _number(details, 999, 0)
+	stat_steps = _row(details)
+	for step in [-10, 10, 50]:
+		var quick = _button(stat_steps, "+%d" % step if step > 0 else str(step), "_adjust_stat_input", [step])
+		quick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		quick.hint_tooltip = "Adjust the draft, then press Set stat."
 	stat_apply = _button(details, "Set stat", "_change_stat")
 	_primary(stat_apply, SECTION_COLORS[4])
 
@@ -739,15 +747,31 @@ func _fill_catalog(_unused = null) -> void:
 		if query == "" or query in title.to_lower() or query in item.my_id.to_lower():
 			rows.append({"title": title, "item": item})
 	rows.sort_custom(self, "_sort_catalog")
+	var restored_index = -1
 	for row in rows:
 		var item = row.item
 		var kind = "Weapon / Tier %d" % (int(item.tier) + 1) if item is WeaponData else "Item"
 		catalog.add_item("%s   /   %s" % [row.title, kind], item.icon)
-		catalog.set_item_metadata(catalog.get_item_count() - 1, item)
+		var index = catalog.get_item_count() - 1
+		catalog.set_item_metadata(index, item)
+		if item.my_id == selected_item_id:
+			restored_index = index
 	catalog_count.text = "%d MATCHES" % catalog.get_item_count()
 	if catalog.get_item_count() == 0:
 		item_info.text = "No gear matches this search."
-	_update_controls()
+	if restored_index >= 0:
+		catalog.select(restored_index)
+		catalog.ensure_current_is_visible()
+		_select_item(restored_index)
+	else:
+		_update_controls()
+
+
+func _clear_item_search() -> void:
+	filter.clear()
+	category.select(0)
+	_fill_catalog()
+	filter.grab_focus()
 
 
 func _sort_catalog(a: Dictionary, b: Dictionary) -> bool:
@@ -756,9 +780,19 @@ func _sort_catalog(a: Dictionary, b: Dictionary) -> bool:
 
 func _select_item(index: int) -> void:
 	var item = catalog.get_item_metadata(index)
+	selected_item_id = item.my_id
 	item_title.text = tr(item.name)
 	item_picture.texture = item.icon
 	item_info.text = "Weapon / Tier %d" % (int(item.tier) + 1) if item is WeaponData else "Item"
+	if _is_solo_run():
+		var owned = 0
+		if item is WeaponData:
+			for weapon in run.get_player_weapons_ref(0):
+				if weapon.my_id == item.my_id:
+					owned += 1
+		else:
+			owned = run.get_nb_item(item.my_id_hash, 0)
+		item_info.text += "\nOwned: %d" % owned
 	if not _in_shop():
 		item_info.text += "\nOpen the solo shop to add it."
 	_update_controls()
@@ -787,6 +821,8 @@ func _update_stat_readout() -> void:
 	var available = _stats_available()
 	stat_apply.disabled = not available
 	stat_amount.editable = available
+	for step in stat_steps.get_children():
+		step.disabled = not available
 	if not available:
 		stat_info.text = "Start a solo run or open its shop to edit stats."
 		return
@@ -810,6 +846,10 @@ func _change_stat() -> void:
 	status.text = "%s base set to %d%s." % [stat[0], value, stat[2]]
 
 
+func _adjust_stat_input(amount_delta: int) -> void:
+	stat_amount.value += amount_delta
+
+
 func _grant_items() -> void:
 	var selected = catalog.get_selected_items()
 	if not _in_shop() or selected.empty():
@@ -828,6 +868,7 @@ func _grant_items() -> void:
 			shop.buy_item(item, 0)
 		added += 1
 	status.text = "Added %d × %s." % [added, tr(item.name)] if added > 0 else "This run has reached the item's or weapon's slot limit."
+	_select_item(selected[0])
 
 
 func _steam_available() -> bool:
