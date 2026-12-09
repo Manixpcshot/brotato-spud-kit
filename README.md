@@ -8,7 +8,7 @@ Get the Windows ZIP from [GitHub Releases](https://github.com/Manixpcshot/brotat
 
 1. Extract the Windows ZIP into a folder.
 2. With Steam open and Brotato closed, double-click **Launch-SpudKit.cmd**. Keep the included ZIP and PowerShell file next to the CMD.
-3. In Brotato, use **F5** or **F8** to open and close the menu. **Esc** also closes it.
+3. In Brotato, use **F5** or **F8** to open and close the menu. **Esc** also closes it. Use **Ctrl+Tab** and **Ctrl+Shift+Tab** to move between tabs.
 
 The launcher finds Brotato through Steam's library folders. For a manually selected installation, pass its game folder as the first argument to the CMD.
 

@@ -56,11 +56,13 @@ var views: TabContainer
 var hud: PanelContainer
 var hud_label: Label
 var status: Label
+var status_panel: PanelContainer
 var wallet: Label
 var brand_title: Label
 var session: Label
 var amount: SpinBox
 var multiplier: OptionButton
+var material_buttons = []
 var catalog: ItemList
 var filter: LineEdit
 var category: OptionButton
@@ -174,6 +176,11 @@ func _input(event: InputEvent) -> void:
 			_close()
 		else:
 			_open()
+	elif menu_open and event.scancode == KEY_TAB and event.control:
+		get_tree().set_input_as_handled()
+		var direction = -1 if event.shift else 1
+		views.current_tab = posmod(views.current_tab + direction, views.get_tab_count())
+		views.grab_focus()
 
 
 func _process(delta: float) -> void:
@@ -247,9 +254,16 @@ func _style(fill: Color, edge: Color, corners: int, padding: int) -> StyleBoxFla
 	box.border_color = edge
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(corners)
+	box.anti_aliasing = true
 	for side in [MARGIN_LEFT, MARGIN_TOP, MARGIN_RIGHT, MARGIN_BOTTOM]:
 		box.set_default_margin(side, padding)
 	return box
+
+
+func _button_face(fill: Color, edge: Color, depth: int) -> StyleBoxFlat:
+	var face = _style(fill, edge, 12, 14)
+	face.border_width_bottom = depth
+	return face
 
 
 func _font(size: int) -> DynamicFont:
@@ -269,12 +283,13 @@ func _theme() -> Theme:
 	var theme = Theme.new()
 	theme.default_font = _font(27)
 	var focus = _style(Color(0, 0, 0, 0), accent, 12, 0)
+	focus.set_border_width_all(3)
 	focus.draw_center = false
 	for kind in ["Button", "OptionButton", "CheckButton"]:
-		theme.set_stylebox("normal", kind, _style(card.lightened(0.06), edge, 12, 15))
-		theme.set_stylebox("hover", kind, _style(card.lightened(0.14), accent, 12, 15))
-		theme.set_stylebox("pressed", kind, _style(card.lightened(0.2), accent, 12, 15))
-		theme.set_stylebox("disabled", kind, _style(ink, edge.darkened(0.32), 12, 15))
+		theme.set_stylebox("normal", kind, _button_face(card.lightened(0.07), edge, 4))
+		theme.set_stylebox("hover", kind, _button_face(card.lightened(0.19), accent, 4))
+		theme.set_stylebox("pressed", kind, _button_face(card.lightened(0.13), accent, 1))
+		theme.set_stylebox("disabled", kind, _button_face(ink, edge.darkened(0.28), 1))
 		theme.set_stylebox("focus", kind, focus)
 		theme.set_color("font_color", kind, PAPER)
 		theme.set_color("font_color_hover", kind, accent)
@@ -291,10 +306,17 @@ func _theme() -> Theme:
 	theme.set_color("font_color_selected", "ItemList", accent)
 	theme.set_constant("vseparation", "ItemList", 12)
 	theme.set_stylebox("panel", "TabContainer", _style(card, edge, 13, 22))
-	theme.set_stylebox("tab_fg", "TabContainer", _style(card, accent, 10, 15))
-	theme.set_stylebox("tab_bg", "TabContainer", _style(ink, edge, 10, 15))
+	var tab_active = _style(card.linear_interpolate(accent, 0.19), accent, 11, 17)
+	tab_active.border_width_bottom = 3
+	theme.set_stylebox("tab_fg", "TabContainer", tab_active)
+	theme.set_stylebox("tab_bg", "TabContainer", _style(ink, edge, 11, 17))
 	theme.set_color("font_color_fg", "TabContainer", accent)
 	theme.set_color("font_color_bg", "TabContainer", PAPER)
+	theme.set_stylebox("panel", "PopupMenu", _style(ink, edge, 9, 8))
+	theme.set_stylebox("hover", "PopupMenu", _style(card.lightened(0.14), accent, 6, 4))
+	theme.set_color("font_color", "PopupMenu", PAPER)
+	theme.set_color("font_color_hover", "PopupMenu", accent)
+	theme.set_constant("vseparation", "PopupMenu", 12)
 	theme.set_stylebox("bg", "ProgressBar", _style(ink, edge, 7, 0))
 	theme.set_stylebox("fg", "ProgressBar", _style(SECTION_COLORS[2], SECTION_COLORS[2], 7, 0))
 	return theme
@@ -313,6 +335,7 @@ func _apply_theme() -> void:
 	hero.add_stylebox_override("panel", _style(ink, palette.edge, 14, 0))
 	hero_gradient.colors = PoolColorArray([ink, Color(ink.r, ink.g, ink.b, 0.0)])
 	brand_title.add_color_override("font_color", accent)
+	status_panel.add_stylebox_override("panel", _style(palette.card, palette.edge, 9, 8))
 	hud.add_stylebox_override("panel", _style(ink, accent, 11, 10))
 	hud_label.add_color_override("font_color", accent)
 
@@ -328,16 +351,16 @@ func _label(parent: Control, value: String, color: Color = PAPER) -> Label:
 func _button(parent: Control, title: String, method: String, args: Array = []) -> Button:
 	var button = Button.new()
 	button.text = title
-	button.rect_min_size.y = 54
+	button.rect_min_size.y = 58
 	button.connect("pressed", self, method, args)
 	parent.add_child(button)
 	return button
 
 
 func _primary(button: Button, color: Color) -> void:
-	button.add_stylebox_override("normal", _style(color, color, 12, 15))
-	button.add_stylebox_override("hover", _style(color.lightened(0.13), PAPER, 12, 15))
-	button.add_stylebox_override("pressed", _style(color.darkened(0.18), PAPER, 12, 15))
+	button.add_stylebox_override("normal", _button_face(color, color.darkened(0.30), 4))
+	button.add_stylebox_override("hover", _button_face(color.lightened(0.14), PAPER, 4))
+	button.add_stylebox_override("pressed", _button_face(color.darkened(0.10), color.darkened(0.24), 1))
 	for state in ["font_color", "font_color_hover", "font_color_pressed"]:
 		button.add_color_override(state, INK)
 
@@ -505,9 +528,14 @@ func _build() -> void:
 	_build_display()
 	_build_stats()
 	_build_characters()
-	status = _label(body, "", GOLD)
+	status_panel = PanelContainer.new()
+	body.add_child(status_panel)
+	var footer = _row(status_panel)
+	status = _label(footer, "", GOLD)
 	status.clip_text = true
 	status.rect_min_size.y = 32
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(footer, "Ctrl + Tab   Switch tab", MUTED).add_font_override("font", _font(21))
 	views.connect("tab_changed", self, "_refresh_page")
 	overlay.hide()
 	tween = Tween.new()
@@ -530,6 +558,7 @@ func _build_money() -> void:
 	var presets = _row(page)
 	for value in [100, 1000, 10000, 99999]:
 		var preset = _button(presets, "+%d" % value, "_change_money", [value, false])
+		material_buttons.append(preset)
 		preset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if value == 99999:
 			_primary(preset, GOLD)
@@ -537,8 +566,10 @@ func _build_money() -> void:
 	_label(page, "CUSTOM AMOUNT", MUTED)
 	var edit = _row(page)
 	amount = _number(edit, 999999, 1000)
-	_primary(_button(edit, "Add", "_custom_money", [false]), GOLD)
-	_button(edit, "Set balance", "_custom_money", [true])
+	var add = _button(edit, "Add", "_custom_money", [false])
+	_primary(add, GOLD)
+	material_buttons.append(add)
+	material_buttons.append(_button(edit, "Set balance", "_custom_money", [true]))
 	var multiplier_row = _row(page)
 	var multiplier_text = _label(multiplier_row, "Gain multiplier", MUTED)
 	multiplier_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -832,15 +863,18 @@ func _display_toggle(parent: Control, title: String, enabled: bool, method: Stri
 
 func _update_controls() -> void:
 	session.text = "SOLO SHOP" if _in_shop() else ("WAVE %d" % run.current_wave if _is_solo_run() else "F5 / F8")
-	if _is_solo_run() and _economy_available():
+	var can_edit_materials = _is_solo_run() and _economy_available()
+	multiplier.disabled = not can_edit_materials
+	amount.editable = can_edit_materials
+	for button in material_buttons:
+		button.disabled = not can_edit_materials
+	if can_edit_materials:
 		wallet.text = "%d MATERIALS     /     WAVE %d" % [run.get_player_gold(0), run.current_wave]
 		var index = MULTIPLIERS.find(run.spud_kit_multiplier)
 		if multiplier.selected != index:
 			multiplier.select(index)
-		multiplier.disabled = false
 	else:
 		wallet.text = "Start a solo run to edit Materials."
-		multiplier.disabled = true
 	grant.disabled = not _in_shop() or catalog.get_selected_items().empty()
 	grant.text = "Add to inventory" if _in_shop() else "Use solo shop"
 	if views.current_tab == 4:
@@ -903,7 +937,7 @@ func _set_multiplier(index: int) -> void:
 func _fill_catalog(_unused = null) -> void:
 	var service = get_node("/root/ItemService")
 	var query = filter.text.strip_edges().to_lower()
-	_reset_item_hover()
+	_reset_item_hover(false)
 	catalog.clear()
 	_show_item_description(null, false)
 	item_title.text = "Select an item"
@@ -955,6 +989,7 @@ func _sort_catalog(a: Dictionary, b: Dictionary) -> bool:
 
 
 func _select_item(index: int) -> void:
+	_reset_item_hover(false)
 	var item = catalog.get_item_metadata(index)
 	selected_item_id = item.my_id
 	item_title.text = "Selected: " + item.get_name_text()
@@ -973,17 +1008,18 @@ func _select_item(index: int) -> void:
 
 
 func _catalog_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index in [BUTTON_WHEEL_UP, BUTTON_WHEEL_DOWN]:
+		_reset_item_hover()
+		return
 	if not event is InputEventMouseMotion:
 		return
 	var index = catalog.get_item_at_position(event.position, true)
 	if index == hover_row:
 		return
-	hover_row = index
-	preview_timer.stop()
+	_reset_item_hover()
 	if index >= 0:
+		hover_row = index
 		preview_timer.start()
-	else:
-		_reset_item_hover()
 
 
 func _preview_hovered_item() -> void:
@@ -991,11 +1027,13 @@ func _preview_hovered_item() -> void:
 		_show_item_description(catalog.get_item_metadata(hover_row), true)
 
 
-func _reset_item_hover() -> void:
+func _reset_item_hover(restore_selection: bool = true) -> void:
 	if hover_row < 0:
 		return
 	hover_row = -1
 	preview_timer.stop()
+	if not restore_selection:
+		return
 	var selection = catalog.get_selected_items()
 	_show_item_description(catalog.get_item_metadata(selection[0]) if not selection.empty() else null, false)
 
