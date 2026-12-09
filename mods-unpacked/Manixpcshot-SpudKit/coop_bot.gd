@@ -16,9 +16,15 @@ func can_join() -> bool:
 	return (
 		is_instance_valid(scene)
 		and scene.filename == MenuData.title_screen_scene
-		and not ProgressData.saved_run_state.get("has_run_state", false)
 		and not DEVICE in Input.get_connected_joypads()
 	)
+
+
+func backup_saved_run() -> bool:
+	var loader = ProgressDataLoaderV3.new(ProgressData.SAVE_DIR, ProgressData.current_profile_id)
+	var source: String = loader.run_save_path
+	var backup = "%s.spud-%d-%d.bak" % [source, OS.get_unix_time(), OS.get_ticks_msec()]
+	return Directory.new().copy(source, backup) == OK
 
 
 func join() -> bool:

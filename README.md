@@ -29,7 +29,9 @@ Each tab has its own illustration. See [ARTWORK.md](ARTWORK.md) for the artwork 
 
 ## Local co-op bot
 
-On the title screen, open **Display** and choose **Start a new run with bot**. The first player uses the keyboard and mouse. Both players start as Well-Rounded with a Stick at Danger 0. The button is available when the current profile has no saved run.
+On the title screen, open **Display** and choose **Start a new run with bot**. If the profile has a saved run, press the button again to back it up and start co-op in the same slot. The first player uses the keyboard and mouse. Both players start as Well-Rounded with a Stick at Danger 0.
+
+The previous run is copied next to its save file with a .spud-<timestamp>.bak suffix. To restore it, close the game and copy the backup over the run file with the same base name.
 
 The bot occupies the second local co-op slot. It follows the first player, steers away from nearby enemies, and attacks with the game's automatic weapons. It starts with boosted health, damage, movement speed, and armor. It handles its own upgrade prompts, buys affordable weapons when a slot is free, and readies up in the shop. Bot control lasts for the active session.
 

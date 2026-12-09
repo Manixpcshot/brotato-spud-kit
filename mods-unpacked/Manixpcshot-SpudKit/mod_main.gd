@@ -132,6 +132,8 @@ var confirmation_until = 0
 var achievement_count_loaded = 0
 var coop_bot: Node
 var bot_join: Button
+var bot_confirm_until = 0
+var bot_confirm_profile = -1
 
 
 func _init() -> void:
@@ -242,6 +244,7 @@ func _close() -> void:
 	if focus != null and frame.is_a_parent_of(focus):
 		focus.release_focus()
 	menu_open = false
+	bot_confirm_until = 0
 	tween.stop_all()
 	art_tween.stop_all()
 	overlay.hide()
@@ -862,13 +865,28 @@ func _build_display() -> void:
 	_display_toggle(telemetry, "Position on the right", hud_right, "_toggle_side")
 	_label(telemetry, "LOCAL CO-OP", SECTION_COLORS[3])
 	bot_join = _button(telemetry, "Start a new run with bot", "_join_coop_bot")
-	bot_join.hint_tooltip = "Available on the title screen when the current profile has no saved run."
+	bot_join.hint_tooltip = "Start from the title screen. Any existing run is backed up after confirmation."
 	_primary(bot_join, SECTION_COLORS[3])
 
 
 func _join_coop_bot() -> void:
+	if not coop_bot.can_join():
+		return
+	if ProgressData.saved_run_state.get("has_run_state", false):
+		var profile = ProgressData.current_profile_id
+		if bot_confirm_profile != profile or OS.get_ticks_msec() >= bot_confirm_until:
+			bot_confirm_profile = profile
+			bot_confirm_until = OS.get_ticks_msec() + 10000
+			status.text = "Press again to back up the saved run and start co-op."
+			return
+		bot_confirm_until = 0
+		if not coop_bot.backup_saved_run():
+			status.text = "Could not back up the saved run. Co-op was not started."
+			return
 	if coop_bot.join():
 		_close()
+	else:
+		status.text = "Could not start the co-op run."
 
 
 func _display_toggle(parent: Control, title: String, enabled: bool, method: String) -> void:
@@ -881,7 +899,12 @@ func _display_toggle(parent: Control, title: String, enabled: bool, method: Stri
 
 func _update_controls() -> void:
 	bot_join.disabled = not coop_bot.can_join()
-	bot_join.text = "Bot joined" if coop_bot.joined else "Start a new run with bot"
+	var confirming_bot = bot_confirm_profile == ProgressData.current_profile_id and OS.get_ticks_msec() < bot_confirm_until
+	if bot_confirm_until != 0 and not confirming_bot:
+		bot_confirm_until = 0
+		if status.text == "Press again to back up the saved run and start co-op.":
+			status.text = ""
+	bot_join.text = "Bot joined" if coop_bot.joined else ("Confirm new co-op run" if confirming_bot else "Start a new run with bot")
 	session.text = "SOLO SHOP" if _in_shop() else ("WAVE %d" % run.current_wave if _is_solo_run() else "F5 / F8")
 	var can_edit_materials = _is_solo_run() and _economy_available()
 	multiplier.disabled = not can_edit_materials
@@ -902,6 +925,7 @@ func _update_controls() -> void:
 
 
 func _refresh_page(tab: int) -> void:
+	bot_confirm_until = 0
 	_cancel_confirmation()
 	_cancel_character_confirmation()
 	_reset_item_hover()
