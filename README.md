@@ -27,6 +27,12 @@ Steam's Brotato build loads subscribed Workshop mods by default. The launcher cr
 
 Each tab has its own illustration. See [ARTWORK.md](ARTWORK.md) for the artwork and prompts.
 
+## Local co-op bot
+
+On the title screen, open **Display** and choose **Start a new run with bot**. The first player uses the keyboard and mouse. Both players start as Well-Rounded with a Stick at Danger 0. The button is available when the current profile has no saved run.
+
+The bot occupies the second local co-op slot. It follows the first player, steers away from nearby enemies, and attacks with the game's automatic weapons. It starts with boosted health, damage, movement speed, and armor. It handles its own upgrade prompts, buys affordable weapons when a slot is free, and readies up in the shop. Bot control lasts for the active session.
+
 ## Build from source
 
 Run **Build-SpudKit.ps1** to create the mod ZIP and Windows bundle in **dist**. The build uses Windows PowerShell and the .NET ZIP library. It does not redistribute Brotato's game files.

@@ -10,6 +10,7 @@ const ACCENT = Color("#e6f577")
 const GOLD = Color("#ffb76b")
 const FONT = preload("res://resources/fonts/raw/Anybody-Medium.ttf")
 const ITEM_DESCRIPTION = preload("res://ui/menus/shop/item_description.tscn")
+const COOP_BOT = preload("res://mods-unpacked/Manixpcshot-SpudKit/coop_bot.gd")
 const MULTIPLIERS = [1, 2, 3, 5, 10, 25, 50, 100]
 const SECTION_ART = ["materials", "gear", "achievements", "display", "display", "gear"]
 const THEMES = [
@@ -129,6 +130,8 @@ var sample = 0.0
 var confirmed_action = ""
 var confirmation_until = 0
 var achievement_count_loaded = 0
+var coop_bot: Node
+var bot_join: Button
 
 
 func _init() -> void:
@@ -142,6 +145,9 @@ func _ready() -> void:
 
 func _start() -> void:
 	run = get_node("/root/RunData")
+	coop_bot = COOP_BOT.new()
+	coop_bot.pause_mode = Node.PAUSE_MODE_PROCESS
+	add_child(coop_bot)
 	if Engine.has_singleton("Steam"):
 		steam = Engine.get_singleton("Steam")
 	var config = ConfigFile.new()
@@ -159,6 +165,9 @@ func _start() -> void:
 
 func _disable() -> void:
 	_close()
+	if is_instance_valid(coop_bot):
+		coop_bot.stop()
+		coop_bot.queue_free()
 	if run != null and _economy_available():
 		run.spud_kit_multiplier = 1
 	if layer != null:
@@ -851,6 +860,15 @@ func _build_display() -> void:
 	_label(telemetry, "PERFORMANCE HUD", SECTION_COLORS[3])
 	_display_toggle(telemetry, "FPS and frame time", hud_visible, "_toggle_hud")
 	_display_toggle(telemetry, "Position on the right", hud_right, "_toggle_side")
+	_label(telemetry, "LOCAL CO-OP", SECTION_COLORS[3])
+	bot_join = _button(telemetry, "Start a new run with bot", "_join_coop_bot")
+	bot_join.hint_tooltip = "Available on the title screen when the current profile has no saved run."
+	_primary(bot_join, SECTION_COLORS[3])
+
+
+func _join_coop_bot() -> void:
+	if coop_bot.join():
+		_close()
 
 
 func _display_toggle(parent: Control, title: String, enabled: bool, method: String) -> void:
@@ -862,6 +880,8 @@ func _display_toggle(parent: Control, title: String, enabled: bool, method: Stri
 
 
 func _update_controls() -> void:
+	bot_join.disabled = not coop_bot.can_join()
+	bot_join.text = "Bot joined" if coop_bot.joined else "Start a new run with bot"
 	session.text = "SOLO SHOP" if _in_shop() else ("WAVE %d" % run.current_wave if _is_solo_run() else "F5 / F8")
 	var can_edit_materials = _is_solo_run() and _economy_available()
 	multiplier.disabled = not can_edit_materials
