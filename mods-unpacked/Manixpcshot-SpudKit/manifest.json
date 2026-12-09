@@ -1,7 +1,7 @@
 {
   "name": "SpudKit",
   "namespace": "Manixpcshot",
-  "version_number": "1.4.1",
+  "version_number": "1.4.2",
   "website_url": "https://github.com/Manixpcshot/brotato-spud-kit",
   "description": "A Brotato menu for Materials, gear effects, character unlocks, solo stats, Steam achievements, and FPS.",
   "dependencies": [],
