@@ -11,12 +11,17 @@ const PREFERENCES = [
 	[WeaponType.RANGED, ["stat_ranged_damage", "stat_attack_speed"]],
 	[-1, ["stat_max_hp", "stat_armor", "stat_dodge"]]
 ]
+const STYLE_NAMES = ["Random", "Melee", "Ranged", "Defense"]
+const DISTANCE_NAMES = ["Close", "Medium", "Wide"]
+const DISTANCE_RANGES = [Vector2(235, 285), Vector2(280, 380), Vector2(390, 460)]
 
 var joined = false
 var elapsed = 0.0
 var boosted = false
 var rng = RandomNumberGenerator.new()
 var preference = 0
+var style_setting = 0
+var distance_setting = 1
 var shop_id = 0
 var shop_purchases = 0
 var orbit_angle = 0.0
@@ -80,13 +85,24 @@ func join() -> bool:
 	joined = true
 	boosted = false
 	rng.randomize()
-	preference = rng.randi_range(0, PREFERENCES.size() - 1)
-	orbit_radius = rng.randf_range(280.0, 380.0)
+	set_style(style_setting)
+	set_distance(distance_setting)
 	orbit_direction = -1.0 if rng.randf() < 0.5 else 1.0
 	orbit_angle = rng.randf_range(0.0, TAU)
 	shop_id = 0
 	get_tree().call_deferred("change_scene", MenuData.game_scene)
 	return true
+
+
+func set_style(index: int) -> void:
+	style_setting = clamp(index, 0, STYLE_NAMES.size() - 1)
+	preference = rng.randi_range(0, PREFERENCES.size() - 1) if style_setting == 0 else style_setting - 1
+
+
+func set_distance(index: int) -> void:
+	distance_setting = clamp(index, 0, DISTANCE_RANGES.size() - 1)
+	var limits = DISTANCE_RANGES[distance_setting]
+	orbit_radius = rng.randf_range(limits.x, limits.y)
 
 
 func stop() -> void:
@@ -180,7 +196,7 @@ func _pick_direction(position: Vector2, ally: Vector2, enemies: Array) -> Vector
 		var separation = candidate.distance_to(ally)
 		var score = -candidate.distance_to(target) * 0.52 + step.dot(steering) * 25.0
 		score -= max(0.0, 210.0 - separation) * 1.6
-		score -= max(0.0, separation - 490.0) * 0.9
+		score -= max(0.0, separation - orbit_radius - 140.0) * 0.9
 		if arena.size.x > 0.0 and arena.size.y > 0.0 and not arena.has_point(candidate):
 			score -= 250.0
 		for enemy_position in nearby:

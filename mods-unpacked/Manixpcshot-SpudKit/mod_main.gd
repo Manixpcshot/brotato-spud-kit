@@ -158,6 +158,12 @@ func _start() -> void:
 		hud_right = config.get_value("display", "right", false) == true
 		motion = config.get_value("display", "motion", true) == true
 		artwork = config.get_value("display", "artwork", true) == true
+		var saved_style = config.get_value("bot", "style", 0)
+		var saved_distance = config.get_value("bot", "distance", 1)
+		if typeof(saved_style) == TYPE_INT:
+			coop_bot.set_style(saved_style)
+		if typeof(saved_distance) == TYPE_INT:
+			coop_bot.set_distance(saved_distance)
 		var saved_theme = config.get_value("display", "theme", 0)
 		if typeof(saved_theme) == TYPE_INT and saved_theme >= 0 and saved_theme < THEMES.size():
 			theme_index = saved_theme
@@ -867,6 +873,32 @@ func _build_display() -> void:
 	bot_join = _button(telemetry, "Start a new run with bot", "_join_coop_bot")
 	bot_join.hint_tooltip = "Start from the title screen. Any existing run is backed up after confirmation."
 	_primary(bot_join, SECTION_COLORS[3])
+	var bot_options = _row(telemetry)
+	_bot_picker(bot_options, "Style", coop_bot.STYLE_NAMES, coop_bot.style_setting, "_set_bot_style")
+	_bot_picker(bot_options, "Distance", coop_bot.DISTANCE_NAMES, coop_bot.distance_setting, "_set_bot_distance")
+
+
+func _bot_picker(parent: Control, title: String, choices: Array, selected: int, method: String) -> void:
+	var column = VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(column)
+	_label(column, title, MUTED)
+	var picker = OptionButton.new()
+	for choice in choices:
+		picker.add_item(choice)
+	picker.select(selected)
+	picker.connect("item_selected", self, method)
+	column.add_child(picker)
+
+
+func _set_bot_style(index: int) -> void:
+	coop_bot.set_style(index)
+	_save_display()
+
+
+func _set_bot_distance(index: int) -> void:
+	coop_bot.set_distance(index)
+	_save_display()
 
 
 func _join_coop_bot() -> void:
@@ -1309,5 +1341,7 @@ func _save_display() -> void:
 	config.set_value("display", "motion", motion)
 	config.set_value("display", "artwork", artwork)
 	config.set_value("display", "theme", theme_index)
+	config.set_value("bot", "style", coop_bot.style_setting)
+	config.set_value("bot", "distance", coop_bot.distance_setting)
 	if config.save(SETTINGS) != OK:
 		status.text = "Display settings could not be saved."

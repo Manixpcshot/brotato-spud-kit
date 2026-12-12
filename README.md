@@ -33,7 +33,7 @@ On the title screen, open **Display** and choose **Start a new run with bot**. I
 
 The previous run is copied next to its save file with a .spud-<timestamp>.bak suffix. To restore it, close the game and copy the backup over the run file with the same base name.
 
-The bot occupies the second local co-op slot. It moves around the first player at a distance, steers away from nearby enemies and walls, and attacks with the game's automatic weapons. It starts with boosted health, damage, movement speed, and armor. Each run it picks a preference for melee, ranged gear, or defense. It handles its own upgrade prompts, can buy up to three affordable shop offers, and readies up in the shop. Bot control lasts for the active session.
+The bot occupies the second local co-op slot. It moves around the first player at a distance, steers away from nearby enemies and walls, and attacks with the game's automatic weapons. It starts with boosted health, damage, movement speed, and armor. In **Display**, choose a shopping style and orbit distance before or during a run. The default **Random** style picks a preference at the start of each run. These settings carry over between sessions. The bot handles its own upgrade prompts, can buy up to three affordable shop offers, and readies up in the shop. Bot control lasts for the active session.
 
 ## Build from source
 
